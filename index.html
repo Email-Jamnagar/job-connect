@@ -1,0 +1,705 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Job Connect</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{--p:#3643BA;--a:#0D9488;--ink:#162033;--mute:#667085;--line:#E3E7F0;--soft:#EEF0FD}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:520px;padding:0 14px 96px;font:15px/1.5 system-ui,sans-serif;background:#F4F6FA;color:var(--ink)}
+header{display:flex;justify-content:space-between;align-items:center;margin:0 -14px 14px;padding:18px;color:#fff;background:linear-gradient(130deg,#1A2260,var(--p) 55%,var(--a));border-radius:0 0 22px 22px}
+header b{font-size:20px} header button{margin:0;background:#ffffff33}
+.c{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px;margin:12px 0}
+h2{font-size:18px;margin:16px 0 4px} h3{font-size:16px;margin:0 0 4px}
+.m{color:var(--mute);font-size:13px}
+.lab{display:block;font-size:13px;font-weight:600;margin:14px 0 5px}
+input,select,textarea{width:100%;padding:12px;font:inherit;border:1px solid #CDD3E1;border-radius:10px;background:#fff;color:inherit}
+.two{display:flex;gap:8px;margin-top:8px}.two>*{flex:1;min-width:0}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+button{font:inherit;font-size:14px;font-weight:600;padding:10px 16px;margin:8px 6px 0 0;border:1px solid transparent;border-radius:10px;background:var(--p);color:#fff;cursor:pointer}
+button.s{background:var(--soft);color:var(--p)} button.d{background:#fff;color:#B42318;border-color:#F1C4BF}
+button.w{width:100%;padding:13px;margin-right:0} button:disabled{opacity:.5}
+.chip{margin:0;border-radius:20px;padding:7px 14px;font-weight:400;background:#fff;color:var(--ink);border-color:#CDD3E1}
+.chip.on{background:var(--p);border-color:var(--p);color:#fff}
+.check{display:flex;gap:10px;margin-top:12px;font-size:14px}.check input{width:20px;height:20px;flex:none}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
+.tiles div{background:#F4F6FA;border-radius:10px;padding:8px 10px;overflow-wrap:anywhere}
+.tag{display:inline-block;font-size:12px;padding:3px 10px;margin:4px 6px 0 0;border-radius:20px;background:#E2F4F2;color:#0A625C}
+.steps{display:flex;gap:4px;margin:10px 0}.steps i{flex:1;height:6px;border-radius:6px;background:var(--line)}.steps i.on{background:var(--a)}
+.safe{background:#FFF7E3;border:1px solid #F3DC9E;color:#714D00;border-radius:12px;padding:10px 12px;font-size:13px;margin:12px 0}
+.bad{outline:2px solid #D92D20;outline-offset:3px;border-radius:8px}
+nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:520px;display:flex;padding:8px;background:#fff;border-top:1px solid var(--line)}
+nav button{flex:1;margin:0 2px;background:none;color:var(--mute);font-size:13px} nav button.on{background:var(--soft);color:var(--p)}
+#pop{position:fixed;inset:0;background:#16203399;display:none;align-items:center;justify-content:center;padding:20px;z-index:5}
+#pop .c{width:100%;max-width:360px;max-height:80vh;overflow:auto;white-space:pre-wrap}
+</style></head>
+<body>
+<header><b id="title">Job Connect</b><button id="switch" data-a="switch" hidden>Switch</button></header>
+<main id="v"></main><nav id="nav"></nav><div id="pop" role="dialog" aria-modal="true"></div>
+<script>
+const API = 'https://script.google.com/macros/s/AKfycbw9v-zdc5Lv0UFQW4cxp25Hg79oAyCT3vZDiDD7qfOco6Ebqqi8S5g98NcExqjQQRcSNg/exec';
+const tg = (window.Telegram && Telegram.WebApp) || { ready(){}, expand(){}, close(){}, openTelegramLink: u => window.open(u), initData: '', initDataUnsafe: {} };
+tg.ready(); tg.expand();
+const thisYear = new Date().getFullYear();
+const range = (from, n, step = 1) => Array.from({ length: n }, (_, i) => String(from + i * step));
+
+/* ================= DEFAULTS: used only until the Sheet sends its own ================= */
+const LISTS = {
+  City: ['Ahmedabad','Surat','Vadodara','Rajkot','Gandhinagar','Bhavnagar','Jamnagar','Anand','Vapi','Mehsana'],
+  Function: ['Sales','Accounts','HR','IT','Operations','Customer support','Delivery','Production'],
+  Education: ['Below 10th','10th','12th','ITI','Diploma','B.Com','B.A.','B.Sc','BBA','BCA','B.E./B.Tech','M.Com','MBA','CA/CS/CMA'],
+  Certificate: ['Tally','CCC','MS Office','GST','Digital marketing','Driving licence','Forklift licence','First aid'],
+  Language: ['English','Hindi','Gujarati','Marathi'],
+  Skill: ['Billing','Tally','MS Excel','Customer handling','Data entry','Driving','Team leading','GST filing','Cold calling','Inventory','Machine operation'],
+  Notice: ['Immediately','15 days','30 days','60 days','90 days or more'],
+  Gender: ['Male','Female','Prefer not to say'],
+  Industry: ['Retail','Manufacturing','IT','Healthcare','Education','Logistics','Hospitality','Textile','Diamond and jewellery','Chemical and pharma','Construction','Finance'],
+  CompanySize: ['1 to 10','11 to 50','51 to 200','201 to 500','500+'],
+  JobType: ['Full time','Part time','Contract','Internship'],
+  WorkMode: ['At workplace','Work from home','Hybrid','Field work'],
+  Shift: ['Day','Night','Rotational','Split','Flexible'],
+  Days: ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],
+  Lunch: ['30 minutes','45 minutes','1 hour'],
+  LunchType: ['Fixed time','Anytime'],
+  Overtime: ['No','Yes, paid'],
+  Perks: ['PF / ESI provided','Bonus'],
+  Probation: ['No probation','1 month','3 months','6 months'],
+  Interview: ['In person','Phone','Video'],
+  SalaryMin: ['1','2','3','4','6','10'],
+  Report: ['Asks for money','Fake job','Discriminatory','Wrong details','Other'],
+  ExpYears: range(0, 41), ExpMonths: range(0, 12),
+  BirthYear: range(thisYear - 18, 58, -1)
+};
+
+/* One line = one row of the Fields tab:
+   form | section | key | label | type | list | flags (r required, p public text, o allow Other) | max | card (head, tile, line, more, blank = never shown) */
+const FIELDS = `
+profile|The basics|role|Job title wanted|text||rp|80|head
+profile|The basics|function|Function|select|Function|ro||line
+profile|The basics|cities|Preferred work cities|multi|City|ro|5|tile
+profile|The basics|notice|Can join|select|Notice|r||tile
+profile|The basics|homeCity|City you live in|select|City|ro||head
+profile|The basics|birthYear|Birth year|select|BirthYear|r||
+profile|The basics|gender|Gender|chips|Gender|r||
+profile|Experience and skills|currentTitle|Current job title|text||p|80|line
+profile|Experience and skills|expY|Experience: years|select|ExpYears|||tile
+profile|Experience and skills|expM|Experience: months|select|ExpMonths|||
+profile|Experience and skills|edu|Education|entries|Education|o|5|line
+profile|Experience and skills|certs|Certificates|entries|Certificate|o|5|line
+profile|Experience and skills|lang|Languages|lang|Language|o||line
+profile|Experience and skills|skills|Skills|multi|Skill|o|10|line
+profile|Salary and contact|currentLakh|Current salary (lakh a year)|money||||
+profile|Salary and contact|expectedLakh|Expected salary (lakh a year)|money||||tile
+profile|Salary and contact|phone|Phone number (optional)|tel||||
+profile|Salary and contact|email|Email (optional)|email||||
+profile|Salary and contact|okContact|The app team may contact me.|toggle||||
+profile|Salary and contact|okPromo|Send me updates, offers and advertisements.|toggle||||
+company|Company|company|Company name|text||rp|80|head
+company|Company|industry|Industry|select|Industry|ro||
+company|Company|size|Company size|select|CompanySize|||
+company|Company|website|Website|url|||100|
+company|Company|companyCity|City|select|City|ro||
+company|Company|address|Office address|text||r|200|
+company|Company|person|Contact person|text||r|60|
+company|Company|position|Designation|text||r|60|
+company|Company|phone|Contact number|tel||r||
+company|Company|email|Work email|email||r||
+company|Company|sharePhone|Show my number to candidates I accept|toggle||||
+job|Job|title|Job title|text||rp|80|head
+job|Job|function|Function|select|Function|ro||
+job|Job|jobType|Job type|chips|JobType|ro||head
+job|Job|workMode|Work mode|chips|WorkMode|ro||more
+job|Job|openings|Openings|int||r||head
+job|Job|city|Job city|select|City|ro||head
+job|Job|area|Area or landmark|text||p|100|head
+job|Job|description|Job description and duties|area||rp|1500|more
+job|Job|lang|Languages needed|lang|Language|o||more
+job|Timing and pay|shift|Shift|chips|Shift|ro||tile
+job|Timing and pay|start|Shift starts|time||r||
+job|Timing and pay|end|Shift ends|time||r||
+job|Timing and pay|days|Working days|multi|Days|r|7|tile
+job|Timing and pay|lunchLen|Lunch break|chips|Lunch|ro||more
+job|Timing and pay|lunchType|Lunch time|chips|LunchType|r||
+job|Timing and pay|lunchStart|Lunch starts|time||r||
+job|Timing and pay|fromLakh|Salary from (lakh a year)|money||r||head
+job|Timing and pay|toLakh|Salary to (lakh a year)|money||r||
+job|Timing and pay|overtime|Overtime|chips|Overtime|r||tile
+job|Timing and pay|perks|Benefits (optional)|multi|Perks|o|6|tile
+job|Timing and pay|probation|Probation|select|Probation|o||more
+job|Timing and pay|interview|Interview mode|chips|Interview|o||more
+job|Timing and pay|confirm|These details are true. We will not ask for money or original documents.|toggle||r||
+`.trim().split('\n').map(line => { const [form, section, key, label, type, list, flags, max, card] = line.split('|');
+  return { form, section, key, label, type, list, flags, max, card }; });
+
+const TERMS = [
+  { side: 'Both', text: 'This service is free. Give true information. You must be 18 or older.' },
+  { side: 'Both', text: 'We store your Telegram ID, username and the details you enter. You can correct or delete them.' },
+  { side: 'Seeker', text: 'Never pay anyone for a job. Your Telegram username is shared only after you agree.' },
+  { side: 'Employer', text: 'Do not ask candidates for money or original documents. Do not post discriminatory jobs.' }];
+const SAFETY = 'Never pay for a job. Never share an OTP, bank or ID details. Check the company and meet only at a workplace or public place.';
+const PRIVATE = ['phone', 'email', 'currentLakh'];                                  // never kept in drafts
+const NEVER = ['phone', 'email', 'currentLakh', 'gender', 'birthYear', 'okContact', 'okPromo']; // never on a card
+const CONTACT = /(\d[\s().+-]*){10}|@\w{3,}|\S@\S+\.\S|https?:|www\.|t\.me|wa\.me|[a-z0-9-]{3,}\.(com|in|net|org)\b/i;
+
+/* ================= State and helpers ================= */
+const $ = id => document.getElementById(id);
+const h = x => String(x ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const copy = x => JSON.parse(JSON.stringify(x ?? {}));
+let S = null, role = '', tab = '', step = 0, posting = false, busy = false, savedOnly = false, only = '';
+let D = { f: {}, tmp: {} }, dirty = {}, opened = {}, found = [], popActions = [];
+const t = s => (S && S.texts && S.texts[s]) || s;
+const T = s => h(t(s));
+const L = name => (S && S.lists && S.lists[name] ? S.lists[name].map(String) : LISTS[name]) || [];
+const on = key => String((S.settings || {})[key] || 'on').toLowerCase() === 'on';
+const get = path => path.split('.').reduce((o, k) => o == null ? o : o[k], D);
+function set(path, value) {
+  const keys = path.split('.'), last = keys.pop();
+  keys.reduce((o, k) => o[k] || (o[k] = {}), D)[last] = value;
+  if (['profile', 'job', 'company'].includes(keys[0])) { dirty[keys[0] === 'company' ? 'job' : keys[0]] = true; persist(); }
+}
+const allFields = () => S && S.fields && S.fields.length ? S.fields : FIELDS;
+const fields = form => allFields().filter(f => f.form === form);
+const sections = form => [...new Set(fields(form).map(f => f.section))];
+const has = (f, flag) => String(f.flags || '').includes(flag);
+const choices = f => { const list = L(f.list); return has(f, 'o') && !list.includes('Other') ? list.concat('Other') : list; };
+const visible = (f, d) => f.key !== 'lunchStart' || d.lunchType === 'Fixed time';
+const flow = () => sections('company').map(s => ['company', s]).concat(sections('job').map(s => ['job', s]));
+
+/* ---------- Drafts ---------- */
+const storeKey = () => 'jc_v6_' + S.me.id;
+const safe = o => o && Object.fromEntries(Object.entries(o).filter(([k]) => !PRIVATE.includes(k)));
+function persist() {
+  try {
+    localStorage.setItem(storeKey(), JSON.stringify({ jobId: D.jobId, profile: dirty.profile ? safe(D.profile) : null,
+      job: dirty.job ? D.job : null, company: dirty.job ? safe(D.company) : null }));
+  } catch (e) {}
+}
+function restore() {
+  try {
+    const x = JSON.parse(localStorage.getItem(storeKey()));
+    if (!x) return;
+    if (x.profile) { D.profile = Object.assign(copy(S.profile), x.profile); dirty.profile = true; }
+    if (x.job) { D.job = x.job; D.company = Object.assign(copy(S.company), x.company); D.jobId = x.jobId; dirty.job = true; }
+  } catch (e) {}
+}
+
+/* ================= Server calls, popups, errors ================= */
+const NET = { offline: 'No internet connection. Your entries are kept. Please try again.',
+  slow: 'The server is taking too long. Please try again.', reply: 'The server reply could not be read. Please try again.' };
+let call = async (action, data, rid) => {
+  if (navigator.onLine === false) throw { message: t(NET.offline) };
+  const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 45000);
+  try {
+    const r = await fetch(API + '?api=1', { method: 'POST', signal: stop.signal,
+      body: JSON.stringify({ action, data, rid, initData: tg.initData }) });
+    const j = await r.json();
+    if (!j.ok) throw { server: true, code: j.code, message: j.message || j.error, field: j.field, ref: j.ref };
+    return j;
+  } catch (e) {
+    if (e.server) throw e;
+    throw { message: t(e.name === 'AbortError' ? NET.slow : e.name === 'SyntaxError' ? NET.reply : NET.offline) };
+  } finally { clearTimeout(timer); }
+};
+const retry = {};
+async function run(action, data, done, after) {
+  if (busy) return;
+  busy = true;
+  document.querySelectorAll('button').forEach(b => b.disabled = true);
+  const key = action + JSON.stringify(data);
+  const rid = retry[key] || (retry[key] = Date.now() + '-' + Math.random().toString(36).slice(2, 8));
+  try {
+    const r = await call(action, data, rid);
+    delete retry[key];
+    if (r.data) S = r.data;
+    if (after) after(r.extra);
+    draw();
+    if (done) popup('', t(done));
+  } catch (e) {
+    if (e.code === 'AUTH-05') start();
+    else {
+      popup('', e.message + (e.ref ? ' (Ref ' + e.ref + ')' : ''));
+      if (e.field) jump(e.field);
+    }
+  } finally {
+    busy = false;
+    document.querySelectorAll('button').forEach(b => b.disabled = false);
+  }
+}
+function popup(title, text, buttons) {
+  popActions = buttons || [['OK', null]];
+  $('pop').innerHTML = `<div class="c">${title ? `<h3>${h(title)}</h3>` : ''}<div>${h(text)}</div>` +
+    popActions.map((b, i) => `<button data-pop="${i}" class="${i ? 's' : ''}">${T(b[0])}</button>`).join('') + '</div>';
+  $('pop').style.display = 'flex';
+}
+const confirmThen = (text, yes) => popup('', t(text), [['Yes', yes], ['Cancel', null]]);
+function jump(path) {
+  const [form, key] = path.split('.');
+  const f = fields(form).find(x => x.key === key);
+  if (f) {
+    if (form === 'profile') { role = 'seeker'; tab = 'profile'; step = sections(form).indexOf(f.section); }
+    else { role = 'employer'; tab = 'myjobs'; posting = true; step = flow().findIndex(x => x[0] === form && x[1] === f.section); }
+    draw();
+  }
+  const el = document.querySelector(`[data-field="${path}"]`);
+  if (el) { el.classList.add('bad'); el.scrollIntoView({ block: 'center' }); }
+}
+function news() {
+  const n = (S.news || [])[0];
+  if (n) popup(n.title, n.message, [['OK', () => { S.news.shift(); call('seen', { id: n.id }).catch(() => {}); news(); }]]);
+}
+
+/* ================= Form drawing ================= */
+const btn = (a, label, v = '', cls = '') => `<button class="${cls}" data-a="${a}" data-v="${h(v)}">${T(label)}</button>`;
+const opts = (list, val) => `<option value="">${T('Select')}</option>` +
+  list.map(o => `<option value="${h(o)}" ${String(o) === String(val) ? 'selected' : ''}>${h(o)}</option>`).join('');
+const chip = (label, sel, attrs) => `<button class="chip ${sel ? 'on' : ''}" aria-pressed="${!!sel}" ${attrs}>${h(label)}</button>`;
+const check = (path, label) => `<label class="check"><input type="checkbox" data-p="${path}" ${get(path) ? 'checked' : ''}><span>${T(label)}</span></label>`;
+const specify = path => `<input data-p="${path}" maxlength="60" placeholder="${T('Please specify')}" value="${h(get(path))}" style="margin-top:8px">`;
+
+function control(f, path) {
+  const v = get(path), list = choices(f), max = Number(f.max) || 80;
+  const other = picked => has(f, 'o') && picked ? specify(path + '_other') : '';
+  if (f.type === 'toggle') return check(path, f.label);
+  if (f.type === 'select') return `<select data-p="${path}">${opts(list, v)}</select>` + other(v === 'Other');
+  if (f.type === 'chips') return '<div class="chips">' + list.map(o => chip(o, v === o, `data-c="${path}" data-v="${h(o)}"`)).join('') + '</div>' + other(v === 'Other');
+  if (f.type === 'multi') {
+    const sel = v || [], attr = o => `data-c="${path}" data-v="${h(o)}" data-max="${max}"`;
+    const body = list.length <= 8 ? '<div class="chips">' + list.map(o => chip(o, sel.includes(o), attr(o))).join('') + '</div>'
+      : '<div class="chips">' + sel.map(o => chip(o + ' ✕', true, attr(o))).join('') + '</div>' +
+        (sel.length < max ? `<select data-add="${path}">${opts(list.filter(o => !sel.includes(o)), '')}</select>` : '') +
+        `<div class="m">${sel.length} / ${max}</div>`;
+    return body + other(sel.includes('Other'));
+  }
+  if (f.type === 'entries') {
+    const items = v || [];
+    return items.map((x, i) => {
+      const p = path + '.' + i;
+      return `<div style="border-bottom:1px solid var(--line);padding:4px 0 10px"><div class="two"><select data-p="${p}.name" aria-label="${T(f.label)}">${opts(list, x.name)}</select>
+        <select data-p="${p}.year" aria-label="${T('Year completed')}">${opts(range(thisYear, 57, -1), x.year)}</select></div>` +
+        (x.name === 'Other' ? specify(p + '.other') : '') + btn('del', 'Remove', p, 'd') + '</div>';
+    }).join('') + (items.length < max ? btn('add', 'Add', path, 's') : '') + `<div class="m">${T('Name and year completed')}</div>`;
+  }
+  if (f.type === 'lang') return list.map(n => `<div style="margin-bottom:8px"><div>${h(n)}</div><div class="chips">` +
+    ['speak','read','write'].map(k => chip(t(k), get(`${path}.${n}.${k}`), `data-b="${path}.${n}.${k}"`)).join('') + '</div>' +
+    (n === 'Other' && Object.values(get(path + '.Other') || {}).some(Boolean) ? specify(path + '_other') : '') + '</div>').join('');
+  if (f.type === 'area') return `<textarea data-p="${path}" rows="7" maxlength="${max}">${h(v)}</textarea>`;
+  const kind = { email: 'email', url: 'url', time: 'time' }[f.type] || 'text';
+  const rule = { money: 'inputmode="decimal" data-only="money" maxlength="6"', tel: 'inputmode="numeric" data-only="digits" maxlength="11"',
+    int: 'inputmode="numeric" data-only="digits" maxlength="3"' }[f.type] || `maxlength="${max}"`;
+  return `<input type="${kind}" data-p="${path}" value="${h(v)}" ${rule}>`;
+}
+const sectionHtml = (form, title) => `<div class="c"><h3>${T(title)}</h3>` +
+  fields(form).filter(f => f.section === title && visible(f, D[form])).map(f => {
+    const path = form + '.' + f.key;
+    return `<div data-field="${path}">${f.type === 'toggle' ? '' : `<span class="lab">${T(f.label)}${has(f, 'r') ? ' *' : ''}</span>`}${control(f, path)}</div>`;
+  }).join('') + '</div>';
+
+/* ================= Checks (the server must repeat all of these) ================= */
+function problem(form, title) {
+  const d = D[form], words = L('Blocked words').map(w => w.toLowerCase());
+  for (const f of fields(form).filter(x => x.section === title && visible(x, d))) {
+    const v = d[f.key], path = form + '.' + f.key, name = t(f.label);
+    const empty = !v || (typeof v === 'object' && !Object.values(v).some(x => typeof x === 'object' ? Object.values(x).some(Boolean) : x));
+    if (has(f, 'r') && empty) return [path, t('Please fill') + ': ' + name];
+    if (empty) continue;
+    const picked = v === 'Other' || (Array.isArray(v) && v.includes('Other')) || (f.type === 'lang' && Object.values(v.Other || {}).some(Boolean));
+    const extra = picked ? d[f.key + '_other'] : '';
+    const typed = [['text','area'].includes(f.type) ? v : '', extra].concat(f.type === 'entries' ? v.map(x => x.name === 'Other' ? x.other : '') : []).filter(Boolean);
+    const open = has(f, 'p') || f.type === 'entries' || extra;
+    if (open && typed.some(x => CONTACT.test(x))) return [path, t('Remove phone numbers, emails, usernames or links from') + ': ' + name];
+    if (typed.some(x => words.some(w => String(x).toLowerCase().includes(w)))) return [path, t('This wording is not allowed') + ': ' + name];
+    if (f.list && ['select','chips'].includes(f.type) && !choices(f).includes(v)) return [path, t('Choose again') + ': ' + name];
+    if (f.type === 'multi' && v.some(x => !choices(f).includes(x))) return [path, t('An option has changed. Choose again') + ': ' + name];
+    if (f.type === 'multi' && v.includes('Other') && !d[f.key + '_other']) return [path, t('Please specify') + ': ' + name];
+    if (['select','chips'].includes(f.type) && v === 'Other' && has(f, 'o') && !d[f.key + '_other']) return [path, t('Please specify') + ': ' + name];
+    if (f.type === 'entries' && v.some(x => !x.name || !x.year || (x.name === 'Other' && !x.other))) return [path, t('Complete or remove each entry') + ': ' + name];
+    if (f.type === 'entries' && d.birthYear && v.some(x => Number(x.year) < Number(d.birthYear) + 10)) return [path, t('Check the year completed') + ': ' + name];
+    if (f.type === 'lang' && v.Other && Object.values(v.Other).some(Boolean) && !d.lang_other) return [path, t('Please specify') + ': ' + name];
+    if (f.type === 'tel' && !(form === 'company' ? /^\d{10,11}$/ : /^[6-9]\d{9}$/).test(v)) return [path, t('Enter a valid phone number.')];
+    if (f.type === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) return [path, t('Enter a valid email.')];
+    if (f.type === 'money' && !(/^\d{1,3}(\.\d{0,2})?$/.test(v) && Number(v) > 0)) return [path, t('Enter a number above zero') + ': ' + name];
+    if (f.type === 'int' && !/^[1-9]\d{0,2}$/.test(v)) return [path, t('Enter at least 1') + ': ' + name];
+  }
+  const here = key => fields(form).some(f => f.section === title && f.key === key);
+  if (here('expY') && d.birthYear && Number(d.expY || 0) > thisYear - Number(d.birthYear) - 14) return ['profile.expY', t('Check your experience and birth year.')];
+  if (here('toLakh') && Number(d.toLakh) < Number(d.fromLakh)) return ['job.toLakh', t('Salary "to" cannot be less than "from".')];
+  if (here('end') && d.start && d.start === d.end) return ['job.end', t('Shift start and end cannot be the same.')];
+}
+function firstProblem(list) {
+  for (let i = 0; i < list.length; i++) {
+    const p = problem(list[i][0], list[i][1]);
+    if (p) { popup('', p[1]); jump(p[0]); return true; }
+  }
+  return false;
+}
+
+/* ================= Cards, built from the card column ================= */
+const lakh = (a, b) => a ? '₹' + a + (b ? ' to ' + b : '') + ' lakh a year' : '';
+function hours(j) {
+  if (!j.start || !j.end) return '';
+  const min = s => Number(s.slice(0, 2)) * 60 + Number(s.slice(3, 5));
+  const m = (min(j.end) - min(j.start) + 1440) % 1440;
+  return m ? Math.floor(m / 60) + ' hours' + (m % 60 ? ' ' + m % 60 + ' minutes' : '') : '';
+}
+function show(f, d) {
+  const v = d[f.key], named = x => x === 'Other' ? d[f.key + '_other'] || 'Other' : x;
+  if (f.key === 'expY') return v || d.expM ? (v || 0) + ' years ' + (d.expM || 0) + ' months' : '';
+  if (f.key === 'shift') return [named(v), d.start && d.end ? d.start + ' to ' + d.end : ''].filter(Boolean).join(', ');
+  if (f.key === 'lunchLen') return [named(v), d.lunchType === 'Anytime' ? 'anytime' : d.lunchStart ? 'from ' + d.lunchStart : ''].filter(Boolean).join(', ');
+  if (!v) return '';
+  if (f.type === 'money') return lakh(v);
+  if (f.type === 'entries') return v.filter(x => x.name).map(x => (x.name === 'Other' ? x.other || 'Other' : x.name) + (x.year ? ' (' + x.year + ')' : '')).join(', ');
+  if (f.type === 'lang') return Object.entries(v).map(([n, o]) => {
+    const can = ['speak','read','write'].filter(k => o[k]);
+    return can.length ? named(n) + ' (' + can.join(', ') + ')' : '';
+  }).filter(Boolean).join('; ');
+  return Array.isArray(v) ? v.map(named).join(', ') : named(v);
+}
+function cardRows(form, d, place) {
+  return fields(form).filter(f => f.card === place && !NEVER.includes(f.key)).map(f => [f.label, show(f, d)]).filter(x => x[1]);
+}
+const tiles = list => '<div class="tiles">' + list.map(x => `<div><span class="m">${T(x[0])}</span><br><b>${h(x[1])}</b></div>`).join('') + '</div>';
+const lines = list => list.map(x => `<div style="white-space:pre-wrap;overflow-wrap:anywhere"><span class="m">${T(x[0])}:</span> ${h(x[1])}</div>`).join('');
+const named = (d, k) => d[k] === 'Other' ? d[k + '_other'] || 'Other' : d[k];
+function jobCard(j, more) {
+  return `<h3>${h(j.title)}</h3><div class="m">${h([j.company, j.area, named(j, 'city')].filter(Boolean).join(' · '))}</div>
+    <div class="m">${h([named(j, 'jobType'), j.openings && j.openings + ' ' + t('opening(s)')].filter(Boolean).join(' · '))}</div>
+    <div style="font-size:19px;font-weight:700;margin-top:8px">${h(lakh(j.fromLakh, j.toLakh))}</div>` +
+    tiles(cardRows('job', j, 'tile').concat(hours(j) ? [['Job time', hours(j)]] : [])) + lines(cardRows('job', j, 'line')) +
+    (more ? lines(cardRows('job', j, 'more')) : '');
+}
+const candidateCard = p => `<h3>${h(p.role || t('Role wanted'))}</h3><div class="m">${p.homeCity ? T('Lives in') + ' ' + h(named(p, 'homeCity')) : ''}</div>` +
+  tiles(cardRows('profile', p, 'tile')) + lines(cardRows('profile', p, 'line').concat(cardRows('profile', p, 'more')));
+function matches(j) {
+  const p = S.profile;
+  if (!p) return '';
+  return [[(p.cities || []).includes(j.city), 'City'], [p.function === j.function, 'Function'], [p.expectedLakh && Number(j.toLakh) >= Number(p.expectedLakh), 'Salary']]
+    .filter(x => x[0]).map(x => `<span class="tag">✓ ${T(x[1])}</span>`).join('');
+}
+function timeline(status) {
+  const order = ['Applied','Accepted','Interview','Hired'], i = order.indexOf(status);
+  return (i < 0 ? '' : '<div class="steps">' + order.map((s, n) => `<i class="${n <= i ? 'on' : ''}"></i>`).join('') + '</div>') +
+    `<div class="m">${T('Status')}: <b>${T(status)}</b></div>`;
+}
+
+/* ================= Screens ================= */
+const empty = text => `<div class="c m">${T(text)}</div>`;
+const steps = (n, i) => `<div class="steps">${Array.from({ length: n }, (_, k) => `<i class="${k <= i ? 'on' : ''}"></i>`).join('')}</div>`;
+const sideName = () => role === 'seeker' ? 'Seeker' : 'Employer';
+function terms() {
+  const rows = S.terms && S.terms.length ? S.terms : TERMS;
+  return rows.filter(x => x.side === 'Both' || x.side === sideName()).map(x => `<p class="m">${h(x.text)}</p>`).join('');
+}
+const statsHtml = () => {
+  const s = S.stats || {};
+  const items = [['job seekers', s.seekers], ['employers hiring', s.employers], ['open jobs', s.jobs]].filter(x => x[1]);
+  return items.length ? '<div class="tiles">' + items.map(x => `<div><b style="font-size:22px">${h(x[1])}</b><br><span class="m">${T(x[0])}</span></div>`).join('') + '</div>' : '';
+};
+const chooser = () => `${statsHtml()}<h2>${T('What would you like to do?')}</h2><button class="w" data-a="role" data-v="seeker">${T('I want a job')}</button>
+  <button class="w s" data-a="role" data-v="employer">${T('I want to hire')}</button><div class="safe">${T(SAFETY)}</div>`;
+const gate = () => `<div class="c"><h3>${T('Terms and privacy')}: ${T(sideName())}</h3>${terms()}${check('tmp.agree', 'I am 18 or older and accept the terms')}
+  <button class="w" data-a="accept_terms">${T('Continue')}</button></div>`;
+const footer = () => `<div class="c"><details><summary>${T('Terms and privacy')}</summary>${terms()}</details></div>` + btn('remove', 'Delete my account and data', '', 'd');
+
+function jobList() {
+  const q = (D.f.q || '').toLowerCase(), f = D.f;
+  const list = S.jobs.filter(j => (!only || j.id === only) && (!savedOnly || S.me.saved.includes(j.id)) &&
+    (!f.city || j.city === f.city) && (!f.fn || j.function === f.fn) && (!f.type || j.jobType === f.type) &&
+    (!f.pay || Number(j.toLakh) >= Number(f.pay)) && (!q || [j.title, j.company, j.description].join(' ').toLowerCase().includes(q)));
+  return list.map(j => `<div class="c">${matches(j)}${jobCard(j, opened[j.id])}<span class="tag">${T(j.badge || 'Not verified')}</span><br>` +
+    (S.applications.some(a => a.jobId === j.id) ? btn('goto', 'View my application', 'applications') : btn('apply', 'I am interested', j.id)) +
+    btn('details', opened[j.id] ? 'Less' : 'Details', j.id, 's') + btn('save', S.me.saved.includes(j.id) ? 'Unsave' : 'Save', j.id, 's') +
+    btn('share', 'Share', j.id, 's') + btn('report', 'Report', j.id, 'd') + '</div>').join('') || empty(only ? 'Position closed' : 'No jobs found');
+}
+const filterBox = (key, label, list) => `<select data-p="f.${key}" aria-label="${T(label)}"><option value="">${T(label)}</option>` +
+  list.map(o => `<option value="${h(o)}" ${D.f[key] === o ? 'selected' : ''}>${h(o)}</option>`).join('') + '</select>';
+
+const SCREENS = {
+  jobs: () => (only ? btn('all', 'See all jobs') : `<div class="c"><input data-p="f.q" placeholder="${T('Search jobs')}" value="${h(D.f.q)}">
+    <div class="two">${filterBox('city', 'City', L('City'))}${filterBox('fn', 'Function', L('Function'))}</div>
+    <div class="two">${filterBox('type', 'Job type', L('JobType'))}${filterBox('pay', 'Minimum lakh', L('SalaryMin'))}</div>
+    ${btn('savedOnly', savedOnly ? 'All jobs' : 'Saved jobs', '', 's')}</div>`) +
+    (S.profile ? '' : `<div class="safe">${T('Create your profile to apply.')} ${btn('goto', 'Create profile', 'profile')}</div>`) + `<div id="list">${jobList()}</div>`,
+
+  applications: () => `<div class="safe">${T(SAFETY)}</div>` + (S.applications.map(a => `<div class="c"><h3>${h(a.title)}</h3><div class="m">${h(a.company)}</div>${timeline(a.status)}` +
+    (a.username ? btn('chat', 'Open chat', a.username) : '') + (a.phone ? `<div>${h(a.phone)}</div>` : '') +
+    (a.status === 'Invited' ? btn('accept', 'Accept', a.id) + btn('decline', 'Decline', a.id, 's') : '') +
+    (a.status === 'Applied' ? btn('withdraw', 'Withdraw', a.id, 's') : '') + '</div>').join('') || empty('No applications yet')),
+
+  profile: () => {
+    if (!D.profile) D.profile = copy(S.profile);
+    const list = sections('profile');
+    step = Math.min(Math.max(step, 0), list.length - 1);
+    let out = steps(list.length, step) + sectionHtml('profile', list[step]) + (step ? btn('prev', 'Back', '', 's') : '') +
+      (step < list.length - 1 ? btn('next', 'Add more details', '', 's') : '') + `<button class="w" data-a="saveProfile">${T('Save profile')}</button>
+      <div class="c"><div class="m">${T('How employers see you')}</div><div id="preview">${candidateCard(D.profile)}</div></div>`;
+    if (S.profile) {
+      if (!D.prefs) D.prefs = copy(S.prefs);
+      out += `<div class="c"><h3>${T('Privacy and alerts')}</h3>` + check('prefs.looking', 'I am looking for work') +
+        (on('candidate_search') ? check('prefs.searchable', 'Let verified employers find me') : '') + (on('job_alerts') ? check('prefs.alerts', 'Send me job alerts') : '') +
+        `<span class="lab">${T('Companies that must not see me')}</span><input data-p="prefs.blocked" maxlength="200" value="${h(D.prefs.blocked)}">` +
+        btn('savePrefs', 'Save preferences', '', 's') + '</div>';
+    }
+    return out + footer();
+  },
+
+  myjobs: () => {
+    if (posting) {
+      const list = flow();
+      step = Math.min(Math.max(step, 0), list.length - 1);
+      const last = step === list.length - 1;
+      return steps(list.length, step) + sectionHtml(list[step][0], list[step][1]) +
+        (last ? `<div class="c"><div class="m">${T('How job seekers see it')}</div><div id="preview">${previewJob()}</div></div>` : '') +
+        btn('prev', 'Back', '', 's') + (last ? btn('submitJob', 'Submit for approval') : btn('next', 'Next'));
+    }
+    const verify = S.me.email ? `<div class="c m">${T('Verified email')}: ${h(S.me.email)}</div>` :
+      `<div class="c"><h3>${T('Verify your work email')}</h3><input type="email" data-p="tmp.email" value="${h(D.tmp.email)}" placeholder="hr@company.com">${btn('code', 'Send code')}
+      <input data-p="tmp.code" data-only="digits" maxlength="6" inputmode="numeric" value="${h(D.tmp.code)}" placeholder="${T('6-digit code')}">${btn('verify', 'Verify')}</div>`;
+    return verify + `<button class="w" data-a="post" data-v="">${T('Post a job')}</button>` + (S.mine.map(j => `<div class="c"><h3>${h(j.title)}</h3>
+      <div class="m">${h(named(j, 'city'))}</div><span class="tag">${T(j.status)}</span><div class="m">${h(j.reason)}</div>` +
+      (['Pending','Approved','Rejected'].includes(j.status) ? btn('post', 'Edit', j.id, 's') + btn('filled', 'Filled', j.id) + btn('close', 'Close', j.id, 'd') : '') +
+      (j.status === 'Expired' ? btn('renew', 'Renew', j.id) : '') + '</div>').join('') || empty('No jobs posted yet')) + footer();
+  },
+
+  candidates: () => {
+    const live = S.mine.filter(j => j.status === 'Approved');
+    const next = { Accepted: ['Interview', 'Not selected'], Interview: ['Hired', 'Not selected'] };
+    const applicants = S.applicants.map(a => `<div class="c"><span class="tag">${h(a.jobTitle)}</span>${candidateCard(a.candidate)}${timeline(a.status)}` +
+      (a.username ? btn('chat', 'Open chat', a.username) : '') + (a.phone || a.email ? `<div>${h([a.phone, a.email].filter(Boolean).join(' · '))}</div>` : '') +
+      (a.status === 'Applied' ? btn('accept', 'Accept', a.id) + btn('decline', 'Decline', a.id, 's') : '') +
+      (next[a.status] || []).map((s, i) => btn('stage', s, a.id + '|' + s, i ? 's' : '')).join('') + '</div>').join('');
+    let search = '';
+    if (on('candidate_search')) {
+      if (!S.me.email || !live.length) search = empty('Verify your email and have a live job to search candidates.');
+      else {
+        if (!live.some(j => j.id === D.tmp.job)) { D.tmp.job = live[0].id; found = []; }
+        search = `<div class="c"><h3>${T('Find candidates')}</h3><select data-p="tmp.job" aria-label="${T('Job')}">` +
+          live.map(j => `<option value="${h(j.id)}" ${D.tmp.job === j.id ? 'selected' : ''}>${h(j.title)}</option>`).join('') +
+          `</select><div class="two"><select data-p="tmp.city" aria-label="${T('City')}">${opts(L('City'), D.tmp.city)}</select>
+          <select data-p="tmp.fn" aria-label="${T('Function')}">${opts(L('Function'), D.tmp.fn)}</select></div>${btn('search', 'Search')}</div>` +
+          found.map(x => `<div class="c">${candidateCard(x.candidate)}${btn('invite', 'Invite to apply', x.ref)}</div>`).join('');
+      }
+    }
+    return `<div class="safe">${T(SAFETY)}</div><h2>${T('Applicants')}</h2>` + (applicants || empty('No applicants yet')) + search;
+  }
+};
+const previewJob = () => jobCard(Object.assign({}, D.job, { company: D.company.company }), true);
+const TABS = { seeker: [['jobs','💼 Jobs'], ['applications','📋 Applications'], ['profile','👤 Profile']],
+  employer: [['myjobs','🏢 My jobs'], ['candidates','👥 Candidates']] };
+
+function draw() {
+  const s = S.settings || {};
+  $('title').textContent = s.app_name || 'Job Connect';
+  if (s.color_primary) document.documentElement.style.setProperty('--p', s.color_primary);
+  if (s.color_accent) document.documentElement.style.setProperty('--a', s.color_accent);
+  $('switch').hidden = !role; $('switch').textContent = t('Switch');
+  const gated = role && !(S.me.accepted || {})[role];
+  if (!role) $('v').innerHTML = chooser();
+  else if (gated) $('v').innerHTML = gate();
+  else {
+    if (!TABS[role].some(x => x[0] === tab)) tab = TABS[role][0][0];
+    $('v').innerHTML = SCREENS[tab]();
+  }
+  $('nav').innerHTML = !role || gated ? '' : TABS[role].map(([k, l]) => `<button data-tab="${k}" class="${tab === k ? 'on' : ''}">${T(l)}</button>`).join('');
+}
+const go = () => { draw(); scrollTo(0, 0); };
+
+/* ================= Actions ================= */
+function shareChoice(send) {
+  const p = S.profile || {};
+  const buttons = [['Username only', () => send('username')]];
+  if (p.phone || p.email) buttons.push(['Username, phone and email', () => send('all')]);
+  popup(t('What may this employer see if you both agree?'), t('Your Telegram username may reveal your name and photo.'), buttons.concat([['Cancel', null]]));
+}
+function openJob(id) {
+  if (!D.job || D.jobId !== id) {
+    D.jobId = id; D.job = copy(S.mine.find(j => j.id === id)); D.company = copy(S.company); D.job.confirm = false; dirty.job = false;
+  }
+  posting = true; step = 0; go();
+}
+const ACT = {
+  role: v => { role = v; tab = ''; step = 0; posting = false; D.tmp = {}; go(); },
+  switch: () => { role = ''; only = ''; posting = false; D.tmp = {}; go(); },
+  accept_terms: () => D.tmp.agree ? run('accept', { side: role }, null, () => {
+    D.tmp = {};
+    try { if (tg.requestWriteAccess) tg.requestWriteAccess(ok => ok && call('writeok').catch(() => {})); } catch (e) {}
+  }) : popup('', t('Please tick the box to accept.')),
+  goto: v => { tab = v; step = 0; go(); },
+  add: path => { set(path, (get(path) || []).concat({})); draw(); },
+  del: path => { const k = path.split('.'), i = Number(k.pop()), p = k.join('.'); set(p, get(p).filter((x, n) => n !== i)); draw(); },
+  next: () => {
+    if (posting && firstProblem([flow()[step]])) return;
+    step++; go();
+  },
+  prev: () => { if (step > 0) step--; else posting = false; go(); },
+  saveProfile: () => {
+    if (firstProblem(sections('profile').map(s => ['profile', s]))) return;
+    run('profile', D.profile, 'Profile saved', () => { D.profile = null; D.prefs = null; dirty.profile = false; persist(); });
+  },
+  savePrefs: () => run('prefs', D.prefs, 'Preferences saved', () => D.prefs = null),
+  post: id => {
+    if (!S.me.email) return popup('', t('Verify your work email first.'));
+    const old = S.mine.find(j => j.id === id);
+    if (old && old.status === 'Approved') return confirmThen('Editing takes this job offline until it is approved again. Continue?', () => openJob(id));
+    openJob(id);
+  },
+  submitJob: () => {
+    if (firstProblem(flow())) return;
+    const send = () => run('job', { id: D.jobId, company: D.company, job: D.job }, 'Sent for approval',
+      () => { posting = false; D.job = D.company = null; D.jobId = ''; dirty.job = false; persist(); });
+    const changed = S.company && ['company', 'website'].some(k => String(S.company[k] || '') !== String(D.company[k] || '').trim());
+    if (changed && S.mine.some(j => j.status === 'Approved' && j.id !== D.jobId))
+      return confirmThen('Changing company name or website takes your live jobs offline until approved again. Continue?', send);
+    send();
+  },
+  filled: id => confirmThen('Mark this job as filled?', () => run('jobStatus', { id, status: 'Filled' })),
+  close: id => confirmThen('Close this job?', () => run('jobStatus', { id, status: 'Closed' })),
+  renew: id => run('jobStatus', { id, status: 'Pending' }, 'Sent for approval'),
+  details: id => { opened[id] = !opened[id]; draw(); if (opened[id]) call('view', { id }).catch(() => {}); },
+  save: id => run('save', { id }),
+  savedOnly: () => { savedOnly = !savedOnly; draw(); },
+  all: () => { only = ''; draw(); },
+  apply: id => S.profile ? shareChoice(share => run('interest', { id, share }, 'Interest sent'))
+    : popup('', t('Create your profile to apply.'), [['Create profile', () => ACT.goto('profile')], ['Cancel', null]]),
+  accept: id => role === 'seeker' ? shareChoice(share => run('respond', { id, yes: true, share }, 'Accepted'))
+    : confirmThen('Accept? You will both see each other\'s Telegram username.', () => run('respond', { id, yes: true }, 'Accepted')),
+  decline: id => confirmThen('Decline this request?', () => run('respond', { id, yes: false })),
+  withdraw: id => confirmThen('Withdraw this application?', () => run('withdraw', { id })),
+  stage: v => { const [id, status] = v.split('|'); confirmThen('Update the status?', () => run('stage', { id, status })); },
+  report: id => popup(t('Report this job'), t('Choose a reason'), L('Report').map(r => [r, () => run('report', { id, reason: r }, 'Report sent')]).concat([['Cancel', null]])),
+  share: id => {
+    const link = S.settings.direct_link, j = S.jobs.find(x => x.id === id);
+    if (!link) return popup('', t('Sharing is not set up yet.'));
+    tg.openTelegramLink('https://t.me/share/url?url=' + encodeURIComponent(link + '?startapp=' + id) + '&text=' + encodeURIComponent(j.title + ', ' + j.city));
+  },
+  chat: name => popup(t('Stay safe'), t(SAFETY), [['Open chat', () => tg.openTelegramLink('https://t.me/' + encodeURIComponent(name))], ['Cancel', null]]),
+  code: () => run('code', { email: D.tmp.email }, 'Code sent. Check your email.'),
+  verify: () => run('check', { code: D.tmp.code }, 'Email verified'),
+  search: () => {
+    found = [];
+    run('search', { job: D.tmp.job, city: D.tmp.city, function: D.tmp.fn }, null, list => {
+      found = list || [];
+      if (!found.length) setTimeout(() => popup('', t('No candidates match. Try fewer filters.')), 0);
+    });
+  },
+  invite: ref => run('invite', { ref, job: D.tmp.job }, 'Invite sent', () => found = found.filter(x => x.ref !== ref)),
+  remove: () => confirmThen('Delete everything? This cannot be undone.', () => run('remove', {}, null, () => {
+    try { localStorage.removeItem(storeKey()); } catch (e) {}
+    tg.close();
+  }))
+};
+
+/* ================= Events ================= */
+function refreshPreview() {
+  if ($('preview')) $('preview').innerHTML = posting ? previewJob() : candidateCard(D.profile);
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.dataset.pop !== undefined) {
+    const fn = popActions[b.dataset.pop][1];
+    $('pop').style.display = 'none';
+    if (fn) fn();
+    return;
+  }
+  if (busy) return;
+  const d = b.dataset;
+  if (d.a === 'reload') return start();
+  if (d.tab) { tab = d.tab; step = 0; posting = false; only = ''; return go(); }
+  if (d.c) {
+    if (d.max) {
+      const sel = get(d.c) || [], in_ = sel.includes(d.v);
+      if (!in_ && sel.length >= Number(d.max)) return popup('', t('Limit reached') + ': ' + d.max);
+      set(d.c, in_ ? sel.filter(x => x !== d.v) : sel.concat(d.v));
+    } else set(d.c, get(d.c) === d.v ? '' : d.v);
+    return draw();
+  }
+  if (d.b) { set(d.b, !get(d.b)); return draw(); }
+  if (ACT[d.a]) ACT[d.a](d.v);
+});
+document.addEventListener('input', e => {
+  const el = e.target, path = el.dataset.p;
+  if (!path || el.type === 'checkbox' || el.tagName === 'SELECT') return;
+  if (el.dataset.only === 'digits') el.value = el.value.replace(/\D/g, '');
+  if (el.dataset.only === 'money') el.value = (el.value.replace(/[^\d.]/g, '').match(/^\d{0,3}(\.\d{0,2})?/) || [''])[0];
+  set(path, el.value);
+  refreshPreview();
+  if (path === 'f.q') $('list').innerHTML = jobList();
+});
+document.addEventListener('change', e => {
+  const el = e.target;
+  if (el.dataset.add) {
+    if (el.value) { set(el.dataset.add, (get(el.dataset.add) || []).concat(el.value)); draw(); }
+    return;
+  }
+  if (!el.dataset.p || (el.type !== 'checkbox' && el.tagName !== 'SELECT')) return;
+  set(el.dataset.p, el.type === 'checkbox' ? el.checked : el.value);
+  if (el.tagName === 'SELECT') draw(); else refreshPreview();
+});
+
+/* ================= Preview mode: a pretend server, only until API is filled in ================= */
+if (API.startsWith('PASTE')) {
+  const sample = { title: 'Sales executive', company: 'ABC Retail', city: 'Surat', area: 'Adajan', function: 'Sales', jobType: 'Full time',
+    workMode: 'At workplace', openings: '2', shift: 'Day', start: '10:00', end: '19:00', days: ['Mon','Tue','Wed','Thu','Fri','Sat'],
+    lunchLen: '30 minutes', lunchType: 'Anytime', fromLakh: '2.4', toLakh: '3', overtime: 'Yes, paid', perks: ['PF / ESI provided','Bonus'],
+    description: 'Attend walk-in customers and handle billing.' };
+  const person = { role: 'Sales executive', function: 'Sales', homeCity: 'Surat', cities: ['Surat','Vapi'], expY: '3', expM: '6', expectedLakh: '3.5',
+    notice: '15 days', currentTitle: 'Cashier', edu: [{ name: 'B.Com', year: '2021' }], skills: ['Billing','Customer handling'],
+    lang: { Gujarati: { speak: true, read: true, write: true } } };
+  const db = { stats: { seekers: 128, employers: 14, jobs: 32 }, settings: {}, me: { id: 'demo', email: '', saved: [], accepted: {} },
+    news: [{ id: 'n1', title: 'Preview mode', message: 'Nothing is saved on a server. For email verification, enter any email and any code.' }],
+    profile: null, prefs: { looking: true }, company: null, applications: [],
+    jobs: [Object.assign({ id: 'J1', badge: 'Email verified' }, sample)],
+    mine: [Object.assign({ id: 'M1', status: 'Approved' }, sample, { company: 'My company' })],
+    applicants: [{ id: 'P1', jobId: 'M1', jobTitle: 'Sales executive', status: 'Applied', candidate: person }] };
+  let email = '';
+  call = async (action, data = {}) => {
+    let extra = null;
+    const d = copy(data), item = db.applications.concat(db.applicants).find(x => x.id === d.id);
+    if (action === 'accept') db.me.accepted[d.side] = true;
+    if (action === 'profile') db.profile = d;
+    if (action === 'prefs') db.prefs = d;
+    if (action === 'code') {
+      if (!/^\S+@\S+\.\S+$/.test(d.email || '')) throw { message: 'Enter a valid email.' };
+      email = d.email;
+    }
+    if (action === 'check') {
+      if (!email || !d.code) throw { message: 'Request a code and enter it.' };
+      db.me.email = email;
+    }
+    if (action === 'job') {
+      const i = db.mine.findIndex(j => j.id === d.id);
+      const row = Object.assign(d.job, { id: d.id || 'M' + Date.now(), company: d.company.company, status: 'Pending' });
+      if (i < 0) db.mine.unshift(row); else db.mine[i] = row;
+      db.company = d.company;
+    }
+    if (action === 'jobStatus') db.mine.find(j => j.id === d.id).status = d.status;
+    if (action === 'save') db.me.saved = db.me.saved.includes(d.id) ? db.me.saved.filter(x => x !== d.id) : db.me.saved.concat(d.id);
+    if (action === 'interest') {
+      const j = db.jobs.find(x => x.id === d.id);
+      db.applications.push({ id: 'A' + Date.now(), jobId: j.id, title: j.title, company: j.company, status: 'Applied' });
+    }
+    if (action === 'withdraw') item.status = 'Withdrawn';
+    if (action === 'respond') { item.status = d.yes ? 'Accepted' : 'Declined'; if (d.yes) item.username = 'sample_user'; }
+    if (action === 'stage') item.status = d.status;
+    if (action === 'search') extra = db.applicants.some(a => a.ref === 'r1') ? [] : [{ ref: 'r1', candidate: person }];
+    if (action === 'invite') db.applicants.push({ id: 'P' + Date.now(), ref: 'r1', jobId: d.job, jobTitle: db.mine.find(j => j.id === d.job).title, status: 'Invited', candidate: person });
+    if (action === 'seen') db.news = [];
+    return { data: ['view', 'seen', 'search'].includes(action) ? null : copy(db), extra };
+  };
+}
+
+function start() {
+  $('v').innerHTML = '<div class="c">Loading...</div>';
+  call('boot').then(r => {
+    S = r.data;
+    D = { f: {}, tmp: {} };
+    restore();
+    only = (tg.initDataUnsafe && tg.initDataUnsafe.start_param) || '';
+    if (only) { role = 'seeker'; tab = 'jobs'; }
+    draw(); news();
+  }).catch(e => { $('v').innerHTML = `<div class="c">${h(e.message)}<br><button data-a="reload">Try again</button></div>`; });
+}
+start();
+</script>
+</body></html>
